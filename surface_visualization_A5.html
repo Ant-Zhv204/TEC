@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>A.5 — Visualización Final Acumulativa</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@300;400&display=swap');
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #0d0f14;
+            --panel: #13161e;
+            --border: #1e2330;
+            --accent: #c9a84c;
+            --accent2: #7eb8d4;
+            --text: #d4cfc4;
+            --muted: #5a5f70;
+            --red: #d4726a;
+            --green: #7ac48a;
+            --blue: #7eb8d4;
+            --orange: #d49a6a;
+            --purple: #a08ad4;
+            --teal: #6ac4b8;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            border-bottom: 1px solid var(--border);
+            padding: 18px 28px;
+            display: flex;
+            align-items: baseline;
+            gap: 20px;
+        }
+
+        header h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.35rem;
+            color: var(--accent);
+            letter-spacing: 0.02em;
+        }
+
+        header span {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .layout {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* ── Sidebar ── */
+        .sidebar {
+            width: 260px;
+            flex-shrink: 0;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .sidebar-section {
+            border-bottom: 1px solid var(--border);
+            padding: 14px 16px;
+        }
+
+        .sidebar-section h3 {
+            font-size: 9px;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 5px 0;
+            cursor: pointer;
+            gap: 8px;
+        }
+
+        .toggle-row:hover .toggle-label {
+            color: var(--accent);
+        }
+
+        .toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11.5px;
+            transition: color 0.2s;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .toggle {
+            width: 30px;
+            height: 16px;
+            border-radius: 8px;
+            border: 1px solid var(--muted);
+            position: relative;
+            transition: background 0.2s, border-color 0.2s;
+            flex-shrink: 0;
+        }
+
+        .toggle.on {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #fff;
+            top: 2px;
+            left: 2px;
+            transition: left 0.2s;
+        }
+
+        .toggle.on::after {
+            left: 16px;
+        }
+
+        .formula-box {
+            background: #0a0c10;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 10px 12px;
+            font-size: 11px;
+            line-height: 1.7;
+            margin-top: 6px;
+        }
+
+        .formula-box .key {
+            color: var(--muted);
+        }
+
+        .formula-box .val {
+            color: var(--accent2);
+        }
+
+        /* ── Canvas area ── */
+        .canvas-wrap {
+            flex: 1;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #glcanvas {
+            display: block;
+            width: 100%;
+            flex: 1;
+            cursor: grab;
+        }
+
+        #glcanvas:active {
+            cursor: grabbing;
+        }
+
+        .controls-bar {
+            border-top: 1px solid var(--border);
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .controls-bar label {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .controls-bar input[type=range] {
+            accent-color: var(--accent);
+            width: 90px;
+        }
+
+        .btn {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 11px;
+            padding: 5px 12px;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: border-color 0.2s, color 0.2s;
+        }
+
+        .btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .hint {
+            position: absolute;
+            bottom: 60px;
+            right: 16px;
+            font-size: 10px;
+            color: var(--muted);
+            text-align: right;
+            line-height: 1.7;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Actividad A.5 — Visualización Final Acumulativa</h1>
+        <span>S: e<sup>xyz</sup> + x²y² + 2z − 5 = 0 &nbsp;|&nbsp; P = (1, 0, 2)</span>
+    </header>
+
+    <div class="layout">
+        <!-- Sidebar -->
+        <div class="sidebar">
+
+            <div class="sidebar-section">
+                <h3>Superficie y punto</h3>
+                <div class="toggle-row" onclick="toggleLayer('surface')">
+                    <span class="toggle-label"><span class="dot" style="background:#7eb8d4;opacity:.7"></span>Superficie
+                        S</span>
+                    <div class="toggle on" id="tog-surface"></div>
+                </div>
+                <div class="toggle-row" onclick="toggleLayer('point')">
+                    <span class="toggle-label"><span class="dot" style="background:#fff"></span>Punto P = (1,0,2)</span>
+                    <div class="toggle on" id="tog-point"></div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>Curvas de intersección</h3>
+                <div class="toggle-row" onclick="toggleLayer('curve_x')">
+                    <span class="toggle-label"><span class="dot" style="background:#d4726a"></span>Curva y = 0</span>
+                    <div class="toggle on" id="tog-curve_x"></div>
+                </div>
+                <div class="toggle-row" onclick="toggleLayer('curve_y')">
+                    <span class="toggle-label"><span class="dot" style="background:#7ac48a"></span>Curva x = 1</span>
+                    <div class="toggle on" id="tog-curve_y"></div>
+                </div>
+                <div class="toggle-row" onclick="toggleLayer('curve_v')">
+                    <span class="toggle-label"><span class="dot" style="background:#d49a6a"></span>Curva dir.
+                        v=(3,4)</span>
+                    <div class="toggle on" id="tog-curve_v"></div>
+                </div>
+                <div class="toggle-row" onclick="toggleLayer('curve_th')">
+                    <span class="toggle-label"><span class="dot" style="background:#a08ad4"></span>Curva dir.
+                        θ=π/6</span>
+                    <div class="toggle on" id="tog-curve_th"></div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>Rectas tangentes</h3>
+                <div class="toggle-row" onclick="toggleLayer('tang_x')">
+                    <span class="toggle-label"><span class="dot" style="background:#d4726a"></span>Tangente dir.
+                        x</span>
+                    <div class="toggle on" id="tog-tang_x"></div>
+                </div>
+                <div class="toggle-row" onclick="toggleLayer('tang_y')">
+                    <span class="toggle-label"><span class="dot" style="background:#7ac48a"></span>Tangente dir.
+                        y</span>
+                    <div class="toggle on" id="tog-tang_y"></div>
+                </div>
+                <div class="toggle-row" onclick="toggleLayer('tang_v')">
+                    <span class="toggle-label"><span class="dot" style="background:#d49a6a"></span>Tangente dir.
+                        v=(3,4)</span>
+                    <div class="toggle on" id="tog-tang_v"></div>
+                </div>
+                <div class="toggle-row" onclick="toggleLayer('tang_th')">
+                    <span class="toggle-label"><span class="dot" style="background:#a08ad4"></span>Tangente dir.
+                        θ=π/6</span>
+                    <div class="toggle on" id="tog-tang_th"></div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>Plano tangente y recta normal</h3>
+                <div class="toggle-row" onclick="toggleLayer('tangplane')">
+                    <span class="toggle-label"><span class="dot" style="background:#c9a84c;opacity:.7"></span>Plano
+                        tangente</span>
+                    <div class="toggle on" id="tog-tangplane"></div>
+                </div>
+                <div class="toggle-row" onclick="toggleLayer('normal')">
+                    <span class="toggle-label"><span class="dot" style="background:#6ac4b8"></span>Recta normal</span>
+                    <div class="toggle on" id="tog-normal"></div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>Resultados analíticos</h3>
+                <div class="formula-box">
+                    <div><span class="key">∂z/∂x|P =</span> <span class="val">0</span></div>
+                    <div><span class="key">∂z/∂y|P =</span> <span class="val">−1</span></div>
+                    <div><span class="key">∇z(P) =</span> <span class="val">⟨0, −1⟩</span></div>
+                    <div style="margin-top:6px"><span class="key">Du (x̂) =</span> <span class="val">0</span></div>
+                    <div><span class="key">Du (ŷ) =</span> <span class="val">−1</span></div>
+                    <div><span class="key">Du (v=(3,4)) =</span> <span class="val">−4/5</span></div>
+                    <div><span class="key">Du (θ=π/6) =</span> <span class="val">−1/2</span></div>
+                    <div style="margin-top:6px"><span class="key">Plano tang.:</span> <span class="val">z = 2−y</span>
+                    </div>
+                    <div><span class="key">Recta normal:</span> <span class="val">t⟨0,−1,−1⟩</span></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Canvas -->
+        <div class="canvas-wrap">
+            <canvas id="glcanvas"></canvas>
+            <canvas id="labelcanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none"></canvas>
+            <div class="hint">Arrastrar: rotar &nbsp;|&nbsp; Scroll: zoom<br>Shift+arrastrar: trasladar</div>
+            <div class="controls-bar">
+                <label>Opacidad superficie</label>
+                <input type="range" min="0" max="100" value="35" id="surfOpacity" oninput="setSurfOpacity(this.value)">
+                <label>Opacidad plano tang.</label>
+                <input type="range" min="0" max="100" value="25" id="planeOpacity"
+                    oninput="setPlaneOpacity(this.value)">
+                <button class="btn" onclick="resetCamera()">↺ Resetear vista</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        // ═══════════════════════════════════════════════════════════════
+        //  Minimal WebGL renderer (no external deps)
+        // ═══════════════════════════════════════════════════════════════
+
+        const canvas = document.getElementById('glcanvas');
+        const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+        const labelCanvas = document.getElementById('labelcanvas');
+        const lctx = labelCanvas.getContext('2d');
+
+        // ── State ──
+        const layers = {
+            surface: true, point: true,
+            curve_x: true, curve_y: true, curve_v: true, curve_th: true,
+            tang_x: true, tang_y: true, tang_v: true, tang_th: true,
+            tangplane: true, normal: true
+        };
+        let surfAlpha = 0.35, planeAlpha = 0.25;
+
+        // ── Camera ──
+        let cam = { rotX: -0.7, rotZ: -0.8, zoom: 8.5, tx: 0, ty: 0 };
+        let drag = { active: false, shift: false, x: 0, y: 0 };
+
+        canvas.addEventListener('mousedown', e => {
+            drag = { active: true, shift: e.shiftKey, x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('mouseup', () => drag.active = false);
+        window.addEventListener('mousemove', e => {
+            if (!drag.active) return;
+            const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+            drag.x = e.clientX; drag.y = e.clientY;
+            if (drag.shift) { cam.tx += dx * 0.005; cam.ty -= dy * 0.005; }
+            else { cam.rotZ += dx * 0.008; cam.rotX += dy * 0.008; }
+            draw();
+        });
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            const factor = e.deltaY > 0 ? 1.1 : 0.9;
+            cam.zoom = Math.max(0.5, Math.min(50, cam.zoom * factor));
+            draw();
+        }, { passive: false });
+
+        function resetCamera() { cam = { rotX: -0.7, rotZ: -0.8, zoom: 8.5, tx: 0, ty: 0 }; draw(); }
+
+        // ── GLSL shaders ──
+        const vsrc = `
+  attribute vec3 aPos;
+  uniform mat4 uMVP;
+  void main(){gl_Position=uMVP*vec4(aPos,1.0);}
+`;
+        const fsrc = `
+  precision mediump float;
+  uniform vec4 uColor;
+  void main(){gl_FragColor=uColor;}
+`;
+
+        function compileShader(type, src) {
+            const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
+        }
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsrc));
+        gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsrc));
+        gl.linkProgram(prog); gl.useProgram(prog);
+        const aPos = gl.getAttribLocation(prog, 'aPos');
+        const uMVP = gl.getUniformLocation(prog, 'uMVP');
+        const uColor = gl.getUniformLocation(prog, 'uColor');
+
+        // ── Math helpers ──
+        function F(x, y, z) {
+            const ex = x * y * z;
+            if (ex > 50) return 1e20; // Cap growth
+            return Math.exp(ex) + x * x * y * y + 2 * z - 5;
+        }
+
+        // Solve z for given x,y via Newton
+        function solveZ(x, y) {
+            // Initial guess: assume e^xyz is small or constant
+            let z = (5 - x * x * y * y - 1) / 2;
+            for (let i = 0; i < 40; i++) {
+                const ex = x * y * z;
+                if (ex > 60) return null; // Too steep
+                const ev = Math.exp(ex);
+                const fv = ev + x * x * y * y + 2 * z - 5;
+                const dfz = x * y * ev + 2;
+                if (Math.abs(dfz) < 1e-8) break;
+                const dz = -fv / dfz;
+                z += dz;
+                if (Math.abs(dz) < 1e-7) {
+                    // Check if it's actually a root
+                    return Math.abs(F(x, y, z)) < 1e-3 ? z : null;
+                }
+            }
+            return isFinite(z) && Math.abs(F(x, y, z)) < 1e-3 ? z : null;
+        }
+
+        // ── Geometry builders ──
+        function makeSurface() {
+            const N = 100, verts = [], idx = [];
+            const pts = [];
+            const Z_LIMIT = 4.5; // Tighter filter to avoid extreme drop-offs
+            for (let i = 0; i <= N; i++) {
+                const x = -3 + 6 * i / N;
+                pts.push([]);
+                for (let j = 0; j <= N; j++) {
+                    const y = -3 + 6 * j / N;
+                    const z = solveZ(x, y);
+                    // Filter points that are too steep or outside a reasonable box
+                    pts[i].push(z !== null && Math.abs(z) < Z_LIMIT ? [x, y, z] : null);
+                }
+            }
+            for (let i = 0; i <= N; i++) {
+                for (let j = 0; j <= N; j++) {
+                    const p = pts[i][j];
+                    verts.push(p ? p[0] : 0, p ? p[1] : 0, p ? p[2] : 0);
+                }
+            }
+            for (let i = 0; i < N; i++) {
+                for (let j = 0; j < N; j++) {
+                    const a = i * (N + 1) + j, b = a + 1, c = (i + 1) * (N + 1) + j, d = c + 1;
+                    if (pts[i][j] && pts[i][j + 1] && pts[i + 1][j] && pts[i + 1][j + 1]) {
+                        idx.push(a, c, b, b, c, d);
+                    }
+                }
+            }
+            return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+        }
+
+        // Curve on plane y=0: e^0 + 0 + 2z - 5 = 0 => 2z=4 => z=2, all x. Horizontal line at z=2.
+        // But that's a horizontal line only if x doesn't affect it. Actually F(x,0,z)=e^0+0+2z-5=1+2z-5=2z-4=0 => z=2 for all x.
+        // Curve on plane x=1: F(1,y,z)=e^y*z+y^2+2z-5=0 => z(e^y+2)=5-y^2 => z=(5-y^2)/(e^y+2)
+        // Curve on plane of v=(3,4): direction u=(3/5,4/5). Plane: 4x-3y=4 (passes through (1,0) with normal (-4,3) perp to v). Actually plane containing P=(1,0,2) with horizontal direction (3,4): parametrize x=1+3t/5, y=4t/5
+        // Curve on plane of θ=π/6: u=(√3/2,1/2). Plane passes through (1,0) with horizontal dir (√3/2,1/2).
+
+        function makeCurveY0() {
+            const pts = [];
+            for (let i = 0; i <= 100; i++) {
+                const x = -3 + 6 * i / 100;
+                const z = solveZ(x, 0);
+                if (z !== null && Math.abs(z) < 6) pts.push(x, 0, z);
+            }
+            return new Float32Array(pts);
+        }
+
+        function makeCurveX1() {
+            const pts = [];
+            for (let i = 0; i <= 200; i++) {
+                const y = -3 + 6 * i / 200;
+                const z = solveZ(1, y);
+                if (z !== null && Math.abs(z) < 6) pts.push(1, y, z);
+            }
+            return new Float32Array(pts);
+        }
+
+        function makeCurveV() {
+            // x=1+3s/5, y=4s/5, solve z
+            const pts = [];
+            for (let i = -100; i <= 100; i++) {
+                const s = i * 0.04;
+                const x = 1 + 3 * s / 5, y = 4 * s / 5;
+                if (x < -3 || x > 3 || y < -3 || y > 3) continue;
+                const z = solveZ(x, y);
+                if (z !== null && Math.abs(z) < 6) pts.push(x, y, z);
+            }
+            return new Float32Array(pts);
+        }
+
+        function makeCurveTh() {
+            const cos6 = Math.cos(Math.PI / 6), sin6 = Math.sin(Math.PI / 6);
+            const pts = [];
+            for (let i = -100; i <= 100; i++) {
+                const s = i * 0.04;
+                const x = 1 + cos6 * s, y = sin6 * s;
+                if (x < -3 || x > 3 || y < -3 || y > 3) continue;
+                const z = solveZ(x, y);
+                if (z !== null && Math.abs(z) < 6) pts.push(x, y, z);
+            }
+            return new Float32Array(pts);
+        }
+
+        // Tangent lines: LT(t) = P + t*(dir, Duz)
+        // dir_x: (1,0,0) Duz=0
+        // dir_y: (0,1,-1)
+        // dir_v=(3,4)/5: (3/5,4/5,-4/5)
+        // dir_th=(cos,sin,-1/2): (cos(π/6),sin(π/6),-1/2)
+        function makeLine(dx, dy, dz, len = 2) {
+            return new Float32Array([1 - dx * len, 0 - dy * len, 2 - dz * len, 1 + dx * len, 0 + dy * len, 2 + dz * len]);
+        }
+
+        // Tangent plane: z=2-y => -y-z+2=0. Quad in [-2,2]^2 centered at P
+        function makeTangPlane() {
+            const pts = [], N = 30;
+            for (let i = 0; i <= N; i++) {
+                const x = -2 + 4 * i / N;
+                for (let j = 0; j <= N; j++) {
+                    const y = -2 + 4 * j / N;
+                    const z = 2 - y; // plane tangente: ∂z/∂x*(x-1)+∂z/∂y*(y-0)-(z-2)=0 => 0+(-1)y-(z-2)=0 => z=2-y
+                    pts.push(1 + (x), y, z);  // x shifted so it's centered at P x=1
+                }
+            }
+            const verts = new Float32Array(pts);
+            const idx = [];
+            for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+                const a = i * (N + 1) + j; idx.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1);
+            }
+            return { verts, idx: new Uint16Array(idx) };
+        }
+
+        // Normal line: P + t*(0,-1,-1)
+        function makeNormalLine() {
+            return new Float32Array([1, 0 + 2, 2 + 2, 1, 0 - 2, 2 - 2]);
+        }
+
+        // ── Buffer helpers ──
+        function mkBuf(data) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; }
+        function mkIdx(data) { const b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; }
+
+        // Build all geometry
+        const surf = makeSurface();
+        const surfVB = mkBuf(surf.verts), surfIB = mkIdx(surf.idx);
+
+        const cY0 = makeCurveY0(); const cY0b = mkBuf(cY0);
+        const cX1 = makeCurveX1(); const cX1b = mkBuf(cX1);
+        const cV = makeCurveV(); const cVb = mkBuf(cV);
+        const cTh = makeCurveTh(); const cThb = mkBuf(cTh);
+
+        const tX = makeLine(1, 0, 0); const tXb = mkBuf(tX);
+        const tY = makeLine(0, 1, -1); const tYb = mkBuf(tY);
+        const tVn = makeLine(3 / 5, 4 / 5, -4 / 5); const tVb2 = mkBuf(tVn);
+        const cos6 = Math.cos(Math.PI / 6), sin6 = Math.sin(Math.PI / 6);
+        const tTh = makeLine(cos6, sin6, -0.5); const tThb = mkBuf(tTh);
+
+        const plane = makeTangPlane(); const planeVB = mkBuf(plane.verts), planeIB = mkIdx(plane.idx);
+        const normalL = makeNormalLine(); const normalB = mkBuf(normalL);
+
+        // Axes lines
+        function makeAxes() {
+            return new Float32Array([
+                -4, 0, 0, 4, 0, 0, // X
+                0, -4, 0, 0, 4, 0, // Y
+                0, 0, -2, 0, 0, 5  // Z
+            ]);
+        }
+        const axesB = mkBuf(makeAxes());
+
+        // Point P 3D Sphere
+        function makeSphere(cx, cy, cz, r = 0.08, latN = 12, lonN = 12) {
+            const verts = [], idx = [];
+            for (let i = 0; i <= latN; i++) {
+                const theta = i * Math.PI / latN;
+                const sinTheta = Math.sin(theta);
+                const cosTheta = Math.cos(theta);
+                for (let j = 0; j <= lonN; j++) {
+                    const phi = j * 2 * Math.PI / lonN;
+                    verts.push(cx + r * Math.sin(phi) * sinTheta, cy + r * Math.cos(phi) * sinTheta, cz + r * cosTheta);
+                }
+            }
+            for (let i = 0; i < latN; i++) for (let j = 0; j < lonN; j++) {
+                const a = i * (lonN + 1) + j, b = a + lonN + 1;
+                idx.push(a, b, a + 1, b, b + 1, a + 1);
+            }
+            return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+        }
+        const sphereData = makeSphere(1, 0, 2, 0.08);
+        const sphereVB = mkBuf(sphereData.verts), sphereIB = mkIdx(sphereData.idx);
+
+        // ── Matrix math ──
+        function mat4mul(a, b) {
+            const r = new Float32Array(16);
+            for (let c = 0; c < 4; c++) for (let r_idx = 0; r_idx < 4; r_idx++) {
+                let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r_idx] * b[c * 4 + k];
+                r[c * 4 + r_idx] = s;
+            }
+            return r;
+        }
+        function perspective(fov, asp, near, far) {
+            const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+            return new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+        }
+        function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); }
+        function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); }
+        function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); }
+        function trans(x, y, z) { const m = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); m[12] = x; m[13] = y; m[14] = z; return m; }
+
+        function project(x, y, z, mvp, w, h) {
+            const v = [x, y, z, 1];
+            const out = [0, 0, 0, 0];
+            for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) out[i] += mvp[j * 4 + i] * v[j];
+            if (out[3] <= 0) return null;
+            return {
+                x: (out[0] / out[3] * 0.5 + 0.5) * w,
+                y: (1 - (out[1] / out[3] * 0.5 + 0.5)) * h
+            };
+        }
+
+        function getMVP() {
+            const proj = perspective(0.75, canvas.width / canvas.height, 0.1, 100);
+            const view = trans(cam.tx, cam.ty, -cam.zoom);
+            const rx = rotX(cam.rotX), rz = rotZ(cam.rotZ);
+            // center at P=(1,0,2)
+            const center = trans(-1, 0, -2);
+            // MVP = proj * view * rx * rz * center
+            return mat4mul(proj, mat4mul(view, mat4mul(rx, mat4mul(rz, center))));
+        }
+
+        // ── Draw helpers ──
+        function setColor(r, g, b, a) { gl.uniform4f(uColor, r, g, b, a); }
+        function drawTriangles(vb, ib, cnt) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+            gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+            gl.enableVertexAttribArray(aPos);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+            gl.drawElements(gl.TRIANGLES, cnt, gl.UNSIGNED_SHORT, 0);
+        }
+        function drawLineStrip(vb, cnt) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+            gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+            gl.enableVertexAttribArray(aPos);
+            gl.drawArrays(gl.LINE_STRIP, 0, cnt);
+        }
+        function drawLines(vb) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+            gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+            gl.enableVertexAttribArray(aPos);
+            gl.drawArrays(gl.LINES, 0, 2);
+        }
+
+        // ── Main draw ──
+        function draw() {
+            const W = canvas.clientWidth, H = canvas.clientHeight;
+            if (canvas.width !== W || canvas.height !== H) {
+                canvas.width = W; canvas.height = H;
+                labelCanvas.width = W; labelCanvas.height = H;
+                gl.viewport(0, 0, W, H);
+            }
+
+            gl.clearColor(0.05, 0.059, 0.078, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.enable(gl.DEPTH_TEST);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+            const mvp = getMVP();
+            gl.uniformMatrix4fv(uMVP, false, mvp);
+
+            // Draw Axes
+            gl.lineWidth(1.5);
+            gl.bindBuffer(gl.ARRAY_BUFFER, axesB);
+            gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+            gl.enableVertexAttribArray(aPos);
+            setColor(1, 0.3, 0.3, 0.5); gl.drawArrays(gl.LINES, 0, 2); // X
+            setColor(0.3, 1, 0.3, 0.5); gl.drawArrays(gl.LINES, 2, 2); // Y
+            setColor(0.3, 0.3, 1, 0.5); gl.drawArrays(gl.LINES, 4, 2); // Z
+
+            // Labels 2D
+            lctx.clearRect(0, 0, W, H);
+            lctx.font = '10px JetBrains Mono';
+            lctx.fillStyle = 'rgba(255,255,255,0.6)';
+            const ticks = [-3, -2, -1, 1, 2, 3];
+            ticks.forEach(t => {
+                const px = project(t, 0, 0, mvp, W, H); if (px) lctx.fillText(t, px.x + 4, px.y);
+                const py = project(0, t, 0, mvp, W, H); if (py) lctx.fillText(t, py.x + 4, py.y);
+                const pz = project(0, 0, t, mvp, W, H); if (pz) lctx.fillText(t, pz.x + 4, pz.y);
+            });
+            const lx = project(4, 0, 0, mvp, W, H); if (lx) { lctx.fillStyle = '#ff7777'; lctx.fillText('X', lx.x + 4, lx.y); }
+            const ly = project(0, 4, 0, mvp, W, H); if (ly) { lctx.fillStyle = '#77ff77'; lctx.fillText('Y', ly.x + 4, ly.y); }
+            const lz = project(0, 0, 5, mvp, W, H); if (lz) { lctx.fillStyle = '#7777ff'; lctx.fillText('Z', lz.x + 4, lz.y); }
+
+            // Surface (back-to-front blend trick: draw twice)
+            if (layers.surface) {
+                setColor(0.494, 0.722, 0.831, surfAlpha);
+                gl.enable(gl.CULL_FACE);
+                gl.cullFace(gl.FRONT); drawTriangles(surfVB, surfIB, surf.idx.length);
+                gl.cullFace(gl.BACK); drawTriangles(surfVB, surfIB, surf.idx.length);
+                gl.disable(gl.CULL_FACE);
+            }
+
+            // Tangent plane
+            if (layers.tangplane) {
+                setColor(0.788, 0.659, 0.298, planeAlpha);
+                gl.enable(gl.CULL_FACE);
+                gl.cullFace(gl.FRONT); drawTriangles(planeVB, planeIB, plane.idx.length);
+                gl.cullFace(gl.BACK); drawTriangles(planeVB, planeIB, plane.idx.length);
+                gl.disable(gl.CULL_FACE);
+            }
+
+            // Curves
+            gl.lineWidth(2.5);
+            if (layers.curve_x) { setColor(0.831, 0.447, 0.416, 1); drawLineStrip(cY0b, cY0.length / 3); }
+            if (layers.curve_y) { setColor(0.478, 0.769, 0.541, 1); drawLineStrip(cX1b, cX1.length / 3); }
+            if (layers.curve_v) { setColor(0.831, 0.604, 0.416, 1); drawLineStrip(cVb, cV.length / 3); }
+            if (layers.curve_th) { setColor(0.627, 0.541, 0.831, 1); drawLineStrip(cThb, cTh.length / 3); }
+
+            // Tangent lines
+            gl.lineWidth(3.5);
+            if (layers.tang_x) { setColor(1, 0.55, 0.5, 1); drawLines(tXb); }
+            if (layers.tang_y) { setColor(0.6, 1, 0.65, 1); drawLines(tYb); }
+            if (layers.tang_v) { setColor(1, 0.75, 0.5, 1); drawLines(tVb2); }
+            if (layers.tang_th) { setColor(0.78, 0.65, 1, 1); drawLines(tThb); }
+
+            // Normal line
+            gl.lineWidth(3);
+            if (layers.normal) { setColor(0.416, 0.769, 0.722, 1); drawLines(normalB); }
+
+            // Point P (as sphere)
+            if (layers.point) {
+                setColor(1, 1, 1, 1);
+                drawTriangles(sphereVB, sphereIB, sphereData.idx.length);
+            }
+        }
+
+        // ── Resize observer ──
+        new ResizeObserver(() => { draw(); }).observe(canvas);
+
+        // ── Toggles ──
+        function toggleLayer(key) {
+            layers[key] = !layers[key];
+            const t = document.getElementById('tog-' + key);
+            if (t) t.classList.toggle('on', layers[key]);
+            draw();
+        }
+        function setSurfOpacity(v) { surfAlpha = v / 100; draw(); }
+        function setPlaneOpacity(v) { planeAlpha = v / 100; draw(); }
+
+        // Initial draw
+        draw();
+    </script>
+</body>
+
+</html>
